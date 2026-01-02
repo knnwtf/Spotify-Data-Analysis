@@ -34,4 +34,19 @@ The project utilizes the `spotify_top_music.csv` dataset, which contains statist
 Based on the correlation analysis and data visualizations:
 
 1.  **Danceability is Critical:** There is a consistent positive correlation between `dnce` scores and popularity. Songs that are "groovier" tend to perform better.
-2.  **Tempo is Flexible:** The analysis showed negligible correlation between BPM and
+2.  **Tempo is Flexible:** The analysis showed negligible correlation between BPM and popularity. A hit song can be written at any tempo, provided it maintains a good groove.
+3.  **Energy $\neq$ Popularity:** High energy does not guarantee a hit. The data suggests that lower-energy tracks can be just as successful.
+4.  **Duration:** Extremely short songs are less common among top hits; standard radio duration is preferred.
+
+## How to Run
+
+1.  Clone this repository.
+2.  Open `exploringSpotifyData.Rmd` in RStudio.
+3.  Ensure the `spotify_top_music.csv` file is in the same directory.
+4.  Click **"Knit"** to generate the full HTML report with plots and analysis.
+
+## Future Developments
+
+-   Expand the dataset to include more recent years (2020-2025) to capture modern streaming trends.
+-   Perform text analysis on song lyrics to identify catchy keywords or themes.
+-   Build a predictive model to score new demos before release.
