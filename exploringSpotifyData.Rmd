@@ -1,0 +1,214 @@
+---
+title: "Exploring Spotify Data"
+author: "Khoi-Nguyen Nguyen"
+date: "2025-08-25"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+### **General Introduction of the Project**
+#### Introduction
+**Spotify** is one of the largest digital music, video, and media services where you can find millions of songs, videos, and podcasts from around the world. Due to the imported data set, we can view *top 100 songs over a period of time* and *explore its statistics from many sides*.
+
+#### Purpose
+In this project, we'll dive into **analyzing some of the songs' factors**, and **supplement our findings with meaningful plots** where necessary. Some of the factors can be:
+
+- Amount of spoken words.
+- Loudness.
+- Song duration.
+- The energy of every song.
+- Which artists are the most popular.
+- Which genres are the most popular.
+- What global changes in musical preferences happened over the years.
+- What makes a top song.
+
+#### Libraries used
+`readr`, `tidyr`, `dplyr`, `tibble`, `tidyverse`, `purrr`, `caret`, `ggplot2`
+
+### **Implementing**
+#### Loading libraries
+``` {r, message = FALSE, warning = FALSE}
+library(tidyr)
+library(readr)
+library(dplyr)
+library(tibble)
+library(tidyverse)
+library(purrr)
+library(caret)
+library(ggplot2)
+library(reshape2)
+library(gridExtra)
+```
+
+#### Bringing in the data set
+```{r}
+spotify <- read_csv("spotify_top_music.csv")
+```
+
+#### Quick look at the data
+```{r}
+glimpse(spotify)
+```
+
+According to the data's dictionary, here are the explanations for every columns:
+
+-	`title`: The title of the song
+- `artist`: The artist of the song
+- `top genre`: The genre of the song
+- `year`: The year the song was in the Billboard
+- `bpm`: Beats per minute (the tempo of the song)
+- `nrgy`: The energy of the song (higher values mean more energetic (fast, loud))
+- `dnce`: The danceability of the song (higher values mean it's easier to dance to)
+- `dB`: Decibel (the loudness of the song)
+- `live`: Liveness (likeliness the song was recorded with a live audience)
+- `val`: Valence (higher values mean a more positive sound (happy, cheerful))
+- `dur`: The duration of the song
+- `acous`: The acousticness of the song (likeliness the song is acoustic)
+- `spch`: Speechines (higher values mean more spoken words)
+- `pop`: Popularity (higher values mean more popular)
+
+We will rename some columns for better reading.
+
+```{r}
+colnames(spotify) <- c(
+  "index",
+  "title",
+  "artist",
+  "genre",
+  "year",
+  "bpm",
+  "energy",
+  "dance",
+  "dB",
+  "live",
+  "valence",
+  "duration",
+  "acoustic",
+  "speech",
+  "popularity"
+)
+
+colnames(spotify)
+```
+
+### **Analysis**
+#### Which artists are the most popular?
+First, we look at who dominated the charts based purely on popularity score.
+```{r}
+top_artist_by_year <- spotify %>%
+  select(artist, year, popularity) %>%
+  distinct() %>%
+  arrange(year) %>% 
+  group_by(year) %>% 
+  top_n(1, popularity)
+
+top_artist_by_year
+```
+It is apparent that `Train` and `Christina Perri` respectively dominated the top spot on the Billboard ranking in 2010 and 2011.
+
+However, this approach overlooks the possibility of the artist being a **one-hit wonder**. Thus, we must also take the artist's consistency into account by assessing not only their highest popularity, but their total number of songs and the average popularity as well.
+
+```{r}
+artist_frequency <- spotify %>%
+  group_by(year, artist) %>%
+  summarize(
+    avg_popularity = mean(popularity, na.rm = TRUE),
+    song_count = n(),
+    max_popularity = max(popularity, na.rm = TRUE),
+    .groups = 'drop'
+  ) %>%
+  group_by(year) %>%
+  filter(avg_popularity == max(avg_popularity) | song_count == max(song_count))
+
+artist_frequency
+```
+
+We're gonna combine those 3 factors into a single composite score.
+```{r}
+artist_frequency %>% mutate(
+  composite_score = (avg_popularity * 0.5) + (song_count * 0.3) + (max_popularity * 0.2)
+)
+```
+
+#### The most popular genre in each year
+Here we identify which musical genre had the highest average popularity rating for each year.
+```{r}
+popular_genres <- spotify %>%
+  group_by(year, `genre`) %>%
+  summarize(avg_popularity = mean(popularity, na.rm = TRUE), .groups = 'drop') %>%
+  group_by(year) %>%
+  top_n(1, avg_popularity)
+
+popular_genres
+```
+
+#### Difference in musical preferences between two years (2010 and 2011)
+We compare the distribution of key musical features (Energy, Danceability, Valence) to see if tastes shifted between the two years.
+```{r}
+# Reshape data for plotting
+spotify_long <- spotify %>%
+  select(year, energy, dance, valence) %>% 
+  pivot_longer(cols = c(energy, dance, valence), names_to = "feature", values_to = "value")
+
+# Boxplot comparison
+ggplot(spotify_long, aes(x = as.factor(year), y = value, fill = as.factor(year))) +
+  geom_boxplot(alpha = 0.7) +
+  facet_wrap(~feature, scales = "free", 
+             labeller = labeller(feature = c(energy = "Energy", dance = "Danceability", valence = "Valence"))) +
+  theme_minimal() +
+  labs(title = "Musical Preferences: 2010 vs 2011", x = "Year", y = "Score", fill = "Year")
+```
+
+#### Relationship between `bpm`, `energy`, `dance` and `valence`
+How does BPM relate to energy and danceability? Does higher BPM mean higher energy?
+```{r}
+# Plot BPM vs Energy
+p1 <- ggplot(spotify, aes(x = bpm, y = energy)) +
+  geom_point(color = "#1DB954", alpha = 0.7) + 
+  geom_smooth(method = "lm", color = "black", se = FALSE) +
+  theme_light() +
+  labs(title = "BPM vs Energy", x = "BPM", y = "Energy")
+
+# Plot BPM vs Danceability
+p2 <- ggplot(spotify, aes(x = bpm, y = dance)) +
+  geom_point(color = "#1DB954", alpha = 0.7) +
+  geom_smooth(method = "lm", color = "black", se = FALSE) +
+  theme_light() +
+  labs(title = "BPM vs Danceability", x = "BPM", y = "Danceability")
+
+grid.arrange(p1, p2, ncol = 2)
+```
+
+#### What makes a top song?
+To answer the core question of the project, we look at the correlation between various technical features and the song's popularity.
+```{r}
+# Select numeric columns for correlation
+cor_data <- spotify %>% 
+  select(bpm, energy, dance, valence, duration, acoustic, speech, popularity)
+
+# Calculate correlation
+cormat <- round(cor(cor_data), 2)
+
+# Visualize using a Heatmap
+melted_cormat <- melt(cormat)
+
+ggplot(data = melted_cormat, aes(x=Var1, y=Var2, fill=value)) + 
+  geom_tile() +
+  geom_text(aes(label = value), color = "white", size = 4) +
+  scale_fill_gradient2(low = "blue", high = "red", mid = "white", limit = c(-1,1)) +
+  theme_minimal() + 
+  labs(title = "Feature Correlation Matrix", x = "", y = "")
+```
+
+### **Conclusion & Recommendations**
+
+Based on the analysis of top songs from this dataset, here is the recipe for a trendy track:
+
+1. Danceability is Key: There is generally a positive correlation between danceability and popularity. Listeners prefer songs they can groove to.
+
+2. Duration: Extremely short songs are less common among the top hits in this era; standard radio duration seems preferred.
+
+3. Tempo Flexibility: You do not need a high BPM to make a hit. The correlation between BPM and popularity is negligible, meaning you can write a hit at any tempo.
